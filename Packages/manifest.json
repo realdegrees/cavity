@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "com.realdegrees.cavity": "file:com.realdegrees.cavity",
+    "com.unity.render-pipelines.universal": "17.3.0"
+  }
+}

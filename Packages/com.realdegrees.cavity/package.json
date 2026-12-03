@@ -1,0 +1,27 @@
+{
+    "name": "com.realdegrees.cavity",
+    "version": "0.1.0",
+    "displayName": "Screen Space Cavity",
+    "description": "Screen-space cavity and curvature for URP: convex edges catch light and creases darken, from the camera's depth and normals. No changes to materials or meshes.",
+    "unity": "6000.3",
+    "dependencies": {
+        "com.unity.render-pipelines.universal": "17.3.0"
+    },
+    "keywords": [
+        "urp",
+        "cavity",
+        "curvature",
+        "post-processing",
+        "render-graph"
+    ],
+    "author": {
+        "name": "realdegrees",
+        "url": "https://github.com/realdegrees"
+    },
+    "documentationUrl": "https://github.com/realdegrees/cavity#readme",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/realdegrees/cavity.git"
+    },
+    "license": "MIT"
+}
