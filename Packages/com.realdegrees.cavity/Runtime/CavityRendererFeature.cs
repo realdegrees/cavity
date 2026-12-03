@@ -7,11 +7,11 @@ using UnityEngine.Rendering.Universal;
 namespace Cavity
 {
     /// <summary>
-    /// Screen-space cavity and curvature after the opaques: a convex edge catches light and a crease darkens, measured on
-    /// the surfaces in the world from the camera's depth and normals, so the band holds its width as the camera moves.
+    /// Screen-space cavity after the opaques: a convex edge catches light and a concave one darkens, measured on the
+    /// meshes' own shape, rebuilt from the camera's depth, so the edges of the geometry show and normal-map detail does not.
     /// Pixels whose stencil carries any bit of <see cref="excludeStencil"/> are left alone (dense foliage would only
-    /// shimmer). It amplifies relief that is already in the depth and normals; it adds none of its own. Its look comes from
-    /// the <see cref="CavityVolume"/> on the camera's volume stack.
+    /// shimmer). It amplifies edges that are already in the geometry; it adds none of its own. Its look comes from the
+    /// <see cref="CavityVolume"/> on the camera's volume stack.
     /// </summary>
     [DisallowMultipleRendererFeature("Screen Space Cavity")]
     public sealed class CavityRendererFeature : ScriptableRendererFeature
@@ -50,9 +50,9 @@ namespace Cavity
             float k = volume.intensity.value;
             float fadeStart = volume.fadeStart.value;
             _material.SetVector(ParamsId, new Vector4(volume.curvaturePixels.value, volume.ridge.value * k, volume.valley.value * k,
-                volume.cavityRadius.value));
-            _material.SetVector(Params2Id, new Vector4(volume.cavity.value * k, fadeStart,
-                Mathf.Max(volume.fadeEnd.value, fadeStart + 0.01f), volume.showTerm.value ? 1f : 0f));
+                volume.showTerm.value ? 1f : 0f));
+            _material.SetVector(Params2Id, new Vector4(fadeStart, Mathf.Max(volume.fadeEnd.value, fadeStart + 0.01f),
+                1f - Mathf.Cos(volume.edgeAngle.value * Mathf.Deg2Rad), 0f));
             _material.SetInt(StencilMaskId, excludeStencil);
             renderer.EnqueuePass(_pass);
         }

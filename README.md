@@ -1,9 +1,9 @@
 # Screen Space Cavity
 
-Screen-space cavity and curvature for Unity URP. Convex edges catch light and creases darken, read from the camera's
-depth and normals: edge lines keep a fixed width on screen, and creases are measured in the world, so they keep their
-size as the camera moves. It brings out
-relief that is already in the meshes and normal maps, and adds none of its own. No material or mesh changes.
+Screen-space cavity for Unity URP. Convex edges of the geometry catch light and concave ones darken, the way a viewport
+cavity shades a sculpt. The edges are read from the meshes' own shape, rebuilt from the camera's depth, so normal-map
+detail stays as it is and only real edges show; the lines keep a fixed width on screen at any distance. It brings out
+edges that are already in the meshes and adds none of its own. No material or mesh changes.
 
 ![Cavity off and on across a divider, on a rock cluster on sand, grass and dirt](docs/images/cavity.gif)
 
@@ -26,7 +26,7 @@ relief that is already in the meshes and normal maps, and adds none of its own. 
 Add to `Packages/manifest.json`:
 
 ```json
-"com.realdegrees.cavity": "https://github.com/realdegrees/cavity.git?path=Packages/com.realdegrees.cavity#v0.1.0"
+"com.realdegrees.cavity": "https://github.com/realdegrees/cavity.git?path=Packages/com.realdegrees.cavity#v0.2.0"
 ```
 
 ## Setup
@@ -46,11 +46,10 @@ The volume override:
 | Intensity | 1 | Scales the whole effect; 0 turns it off. |
 | Ridge | 1 | How much convex edges lighten. |
 | Valley | 1 | How much concave edges darken. |
-| Cavity | 1 | How much deep creases darken. Darkening divides, so a crease grows darker without ever reaching black. |
 | Curvature pixels | 2 | Width of the edge lines, in pixels, so edges read the same at any distance. |
-| Cavity radius | 0.4 m | How far around a pixel the surroundings are checked for rising above its surface, in the world. |
+| Edge angle | 25° | How sharply the surface must bend to count as an edge. The shallow folds between the triangles of a smoothed mesh stay below it; lower it to bring out softer edges. |
 | Fade start, fade end | 60 m, 150 m | The distance over which the effect fades out, so far surfaces do not turn to noise. |
-| Show term | off | Draws the effect alone: mid grey where it does nothing, lighter on ridges, darker in creases. |
+| Show term | off | Draws the effect alone: mid grey where it does nothing, lighter on ridges, darker in valleys. |
 
 The renderer feature:
 
@@ -62,7 +61,7 @@ The renderer feature:
 
 Dense geometry such as grass and leaves would only shimmer. Write a stencil bit from those materials and set it in
 **Exclude stencil**, and the effect skips them. A normals-buffer alpha of 1 also keeps a pixel out of its neighbours'
-surroundings, so dense grass does not darken what stands in it.
+edges, so dense grass draws no edges onto what stands in it.
 
 ## License
 

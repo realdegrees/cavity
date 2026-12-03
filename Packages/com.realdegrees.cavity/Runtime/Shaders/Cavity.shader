@@ -23,8 +23,8 @@ Shader "Hidden/ScreenSpaceCavity"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareNormalsTexture.hlsl"
 
-            float4 _CavityParams;   // x curvature width (pixels), y ridge, z valley, w cavity radius (m)
-            float4 _CavityParams2;  // x cavity, y fade start, z fade end, w debug view
+            float4 _CavityParams;   // x curvature width (pixels), y ridge, z valley, w debug view
+            float4 _CavityParams2;  // x fade start, y fade end, z 1 - cos(edge angle)
             float4x4 _CavityInvViewProj;
             float4 _CavityCamera;   // xyz camera position, w pixels per metre at one metre
             float4 _CavityForward;
@@ -50,10 +50,27 @@ Shader "Hidden/ScreenSpaceCavity"
             #endif
             }
 
-            // Pixels per metre at this distance, for turning a radius in the world into a step on screen.
+            // Pixels per metre at this distance, for turning a step on screen into a distance in the world.
             float PixelsPerMetre(float eyeDepth)
             {
                 return _CavityCamera.w / max(eyeDepth, 0.01);
+            }
+
+            // The surface's own normal at a pixel, rebuilt from the depth of its neighbours rather than read from the normals
+            // buffer, so it follows the mesh and not its normal maps. Along each axis the nearer neighbour is used, so a
+            // pixel at a silhouette takes its normal from its own surface.
+            float3 GeometricNormal(float2 uv, float3 p)
+            {
+                float2 texel = _ScreenSize.zw;
+                float raw;
+                float3 right = PositionAt(uv + float2(texel.x, 0), raw) - p;
+                float3 left = p - PositionAt(uv - float2(texel.x, 0), raw);
+                float3 up = PositionAt(uv + float2(0, texel.y), raw) - p;
+                float3 down = p - PositionAt(uv - float2(0, texel.y), raw);
+                float3 dx = dot(right, right) < dot(left, left) ? right : left;
+                float3 dy = dot(up, up) < dot(down, down) ? up : down;
+                float3 n = normalize(cross(dy, dx));
+                return dot(n, _CavityCamera.xyz - p) < 0.0 ? -n : n;
             }
 
             half4 Frag(Varyings input) : SV_Target
@@ -67,75 +84,52 @@ Shader "Hidden/ScreenSpaceCavity"
                     return color;
 
                 float eye = dot(p - _CavityCamera.xyz, _CavityForward.xyz);
-                float fade = saturate((_CavityParams2.z - eye) / max(_CavityParams2.z - _CavityParams2.y, 0.01));
+                float fade = saturate((_CavityParams2.y - eye) / max(_CavityParams2.y - _CavityParams2.x, 0.01));
                 if (fade <= 0.0)
                     return color;
 
-                float3 n = normalize(SampleSceneNormals(uv));
                 float ppm = PixelsPerMetre(eye);
                 float2 texel = _ScreenSize.zw;
 
-                // Curvature: how the normals around this pixel turn toward or away from the direction they sit in, over a
-                // width in pixels, so an edge reads the same near and far. Taps across a depth gap are left out.
+                // Curvature: along four directions, how the surface on one side of this pixel faces away from the surface
+                // on the other, a width in pixels out each way, so an edge reads the same near and far and a pixel right on an
+                // edge sees both its faces. A pair across a depth gap is left out. A pair counts only where the surface bends
+                // past the edge angle between its sides, easing in over that much again, so the shallow folds between the
+                // triangles of a smoothed mesh draw nothing.
                 float curveStep = _CavityParams.x;
                 float curvature = 0.0;
-                float curveTaps = 0.0;
-                const float2 dirs8[8] =
-                {
-                    float2(1, 0), float2(0.7071, 0.7071), float2(0, 1), float2(-0.7071, 0.7071),
-                    float2(-1, 0), float2(-0.7071, -0.7071), float2(0, -1), float2(0.7071, -0.7071)
-                };
+                float pairs = 0.0;
+                const float2 dirs4[4] = { float2(1, 0), float2(0.7071, 0.7071), float2(0, 1), float2(-0.7071, 0.7071) };
                 float gap = max(curveStep / ppm * 4.0, 0.02);
                 [unroll]
-                for (int i = 0; i < 8; i++)
+                for (int i = 0; i < 4; i++)
                 {
-                    float2 tuv = uv + dirs8[i] * curveStep * texel;
-                    float traw;
-                    float3 tp = PositionAt(tuv, traw);
-                    float3 offset = tp - p;
-                    float dist = length(offset);
-                    if (IsSky(traw) || dist > gap || dist < 1e-5 || IsIgnored(tuv))
+                    float2 auv = uv + dirs4[i] * curveStep * texel;
+                    float2 buv = uv - dirs4[i] * curveStep * texel;
+                    float araw, braw;
+                    float3 pa = PositionAt(auv, araw);
+                    float3 pb = PositionAt(buv, braw);
+                    if (IsSky(araw) || IsSky(braw) || distance(pa, p) > gap || distance(pb, p) > gap || IsIgnored(auv) || IsIgnored(buv))
                         continue;
-                    float3 tn = normalize(SampleSceneNormals(tuv));
-                    curvature += dot(tn - n, offset / dist);
-                    curveTaps += 1.0;
+                    float3 na = GeometricNormal(auv, pa);
+                    float3 nb = GeometricNormal(buv, pb);
+                    float bend = 1.0 - dot(na, nb);
+                    float sharp = saturate((bend - _CavityParams2.z) / max(_CavityParams2.z, 1e-4));
+                    float3 across = pa - pb;
+                    float span = length(across);
+                    if (span < 1e-5)
+                        continue;
+                    curvature += dot(na - nb, across / span) * sharp;
+                    pairs += 1.0;
                 }
-                curvature = curveTaps > 0.0 ? curvature / curveTaps : 0.0;
-
-                // Cavity: how high the surroundings rise above this surface's plane, in twelve directions at four distances
-                // out to the radius, each tap fading out with its distance so nothing switches on at a hard edge. A crease
-                // beside a wall sees the wall from a few directions only, so the rise is taken as a share of all the taps
-                // and weighted up; open ground sees nothing rise and stays as it is.
-                float cavityStep = clamp(_CavityParams.w * ppm, 3.0, 64.0);
-                float reach = _CavityParams.w * 1.5;
-                float occlusion = 0.0;
-                [unroll]
-                for (int j = 0; j < 12; j++)
-                {
-                    float angle = j * (TWO_PI / 12.0);
-                    float2 dir = float2(cos(angle), sin(angle));
-                    [unroll]
-                    for (int r = 1; r <= 4; r++)
-                    {
-                        float2 tuv = uv + dir * cavityStep * (r / 4.0) * texel;
-                        float traw;
-                        float3 tp = PositionAt(tuv, traw);
-                        float3 offset = tp - p;
-                        float dist = length(offset);
-                        if (IsSky(traw) || IsIgnored(tuv))
-                            continue;
-                        float falloff = saturate(1.0 - dist / reach);
-                        occlusion += saturate(dot(offset, n) / max(dist, 1e-4) - 0.1) * falloff;
-                    }
-                }
-                occlusion = saturate(occlusion / 48.0 * 10.0);
+                curvature = pairs > 0.0 ? curvature / pairs : 0.0;
 
                 float ridgeTerm = saturate(curvature * 3.0) * _CavityParams.y;
-                float valleyTerm = saturate(-curvature * 3.0) * _CavityParams.z * 1.2 + occlusion * _CavityParams2.x * 1.5;
-                // Darkening divides, so a deep crease grows darker without ever reaching black.
+                float valleyTerm = saturate(-curvature * 3.0) * _CavityParams.z * 1.2;
+                // Darkening divides, so a sharp valley grows darker without ever reaching black.
                 float shade = lerp(1.0, (1.0 + ridgeTerm) / (1.0 + valleyTerm), fade);
 
-                if (_CavityParams2.w > 0.5)
+                if (_CavityParams.w > 0.5)
                     return half4((0.5 * shade).xxx, 1.0);
                 return half4(color.rgb * shade, color.a);
             }

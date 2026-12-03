@@ -21,14 +21,12 @@ namespace Cavity
         [Tooltip("How much concave edges darken.")]
         public ClampedFloatParameter valley = new(1f, 0f, 3f);
 
-        [Tooltip("How much deep creases darken.")]
-        public ClampedFloatParameter cavity = new(1f, 0f, 3f);
-
         [Tooltip("Width of the edge lines, in pixels: edges read the same at any distance.")]
         public ClampedFloatParameter curvaturePixels = new(2f, 1f, 8f);
 
-        [Tooltip("How far around a pixel the surroundings are checked for rising above its surface, in metres.")]
-        public ClampedFloatParameter cavityRadius = new(0.4f, 0.05f, 2f);
+        [Tooltip("How sharply the surface must bend to count as an edge, in degrees. The folds between the triangles of a " +
+                 "smoothed mesh stay below it.")]
+        public ClampedFloatParameter edgeAngle = new(25f, 0f, 90f);
 
         [Tooltip("Distance from the camera where the effect starts to fade, in metres.")]
         public MinFloatParameter fadeStart = new(60f, 0f);
