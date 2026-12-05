@@ -1,6 +1,6 @@
 {
     "name": "com.realdegrees.cavity",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "displayName": "Screen Space Cavity",
     "description": "Screen-space cavity for URP: convex edges of the geometry catch light and concave ones darken, read from the meshes' own shape. No changes to materials or meshes.",
     "unity": "6000.3",

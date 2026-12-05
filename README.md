@@ -47,7 +47,7 @@ The volume override:
 | Ridge | 1 | How much convex edges lighten. |
 | Valley | 1 | How much concave edges darken. |
 | Curvature pixels | 2 | Width of the edge lines, in pixels, so edges read the same at any distance. |
-| Edge angle | 25° | How sharply the surface must bend to count as an edge. The shallow folds between the triangles of a smoothed mesh stay below it; lower it to bring out softer edges. |
+| Edge angle | 25° | How sharply the surface must bend to count as an edge. The surface and its shaded normals must both bend this far, so the folds between the triangles of a smooth-shaded mesh never count however low-poly it is. Only a bend held in a short span is an edge: a rounded surface (a limb, a column) never draws a line, however small it is on screen or however steeply it is seen. Lower it to bring out softer edges. |
 | Fade start, fade end | 60 m, 150 m | The distance over which the effect fades out, so far surfaces do not turn to noise. |
 | Show term | off | Draws the effect alone: mid grey where it does nothing, lighter on ridges, darker in valleys. |
 

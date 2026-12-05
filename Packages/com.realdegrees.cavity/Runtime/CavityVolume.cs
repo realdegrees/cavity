@@ -24,8 +24,9 @@ namespace Cavity
         [Tooltip("Width of the edge lines, in pixels: edges read the same at any distance.")]
         public ClampedFloatParameter curvaturePixels = new(2f, 1f, 8f);
 
-        [Tooltip("How sharply the surface must bend to count as an edge, in degrees. The folds between the triangles of a " +
-                 "smoothed mesh stay below it.")]
+        [Tooltip("How sharply the surface must bend to count as an edge, in degrees. The surface and its shaded normals " +
+                 "must both bend this far, and hold that bend in a short span, so neither the folds between the triangles of a " +
+                 "smooth-shaded mesh nor a rounded surface such as a limb ever count.")]
         public ClampedFloatParameter edgeAngle = new(25f, 0f, 90f);
 
         [Tooltip("Distance from the camera where the effect starts to fade, in metres.")]

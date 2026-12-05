@@ -94,8 +94,14 @@ Shader "Hidden/ScreenSpaceCavity"
                 // Curvature: along four directions, how the surface on one side of this pixel faces away from the surface
                 // on the other, a width in pixels out each way, so an edge reads the same near and far and a pixel right on an
                 // edge sees both its faces. A pair across a depth gap is left out. A pair counts only where the surface bends
-                // past the edge angle between its sides, easing in over that much again, so the shallow folds between the
-                // triangles of a smoothed mesh draw nothing.
+                // past the edge angle between its sides, easing in over that much again, and only as far as the shaded normals
+                // bend there too: a smooth-shaded mesh carries continuous normals across the folds between its triangles, so a
+                // low-poly limb or rock draws no line along every fold, while a hard edge or a bevel bends both.
+                // An edge is a bend held in a short span. A rounded surface bends evenly, so a limb seen from afar or toward
+                // its outline turns past the edge angle within a few pixels too; it is told apart by the same pair at twice
+                // the width: the bend across a rounded surface grows four times over (one minus the cosine goes with the
+                // square of the angle), the bend across an edge stays as it is. Both the surface and its shaded normals
+                // must hold their bend, so a fold between triangles under a normal map's own relief does not count either.
                 float curveStep = _CavityParams.x;
                 float curvature = 0.0;
                 float pairs = 0.0;
@@ -113,8 +119,24 @@ Shader "Hidden/ScreenSpaceCavity"
                         continue;
                     float3 na = GeometricNormal(auv, pa);
                     float3 nb = GeometricNormal(buv, pb);
-                    float bend = 1.0 - dot(na, nb);
+                    float near = 1.0 - dot(na, nb);
+                    float shadedNear = 1.0 - dot(SampleSceneNormals(auv), SampleSceneNormals(buv));
+                    float bend = min(near, shadedNear);
                     float sharp = saturate((bend - _CavityParams2.z) / max(_CavityParams2.z, 1e-4));
+                    if (sharp <= 0.0)
+                        continue;
+                    float2 awuv = uv + dirs4[i] * 2.0 * curveStep * texel;
+                    float2 bwuv = uv - dirs4[i] * 2.0 * curveStep * texel;
+                    float awraw, bwraw;
+                    float3 paw = PositionAt(awuv, awraw);
+                    float3 pbw = PositionAt(bwuv, bwraw);
+                    if (IsSky(awraw) || IsSky(bwraw) || distance(paw, p) > 2.0 * gap || distance(pbw, p) > 2.0 * gap || IsIgnored(awuv) || IsIgnored(bwuv))
+                        continue;
+                    float wide = 1.0 - dot(GeometricNormal(awuv, paw), GeometricNormal(bwuv, pbw));
+                    float shadedWide = 1.0 - dot(SampleSceneNormals(awuv), SampleSceneNormals(bwuv));
+                    // Rounded: wide is four times the near bend, an even share of a quarter. Sharp: wide is the near bend.
+                    float held = saturate((min(near / max(wide, 1e-5), shadedNear / max(shadedWide, 1e-5)) - 0.4) / 0.4);
+                    sharp *= held;
                     float3 across = pa - pb;
                     float span = length(across);
                     if (span < 1e-5)
